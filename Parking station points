@@ -1,0 +1,103 @@
+#include <LiquidCrystal_I2C.h>
+LiquidCrystal_I2C lcd(0x27, 16, 4);
+
+int irPin[3] = {2, 3, 4};
+
+// LEDs: {Red, White, Green}
+int led[3][3] = {
+  {5, 6, 7},     // Point A
+  {8, 9, 10},    // Point B
+  {11, 12, 13}   // Point C
+};
+
+unsigned long totalTime[3] = {20000, 44000, 28000};
+
+unsigned long startTime[3];
+unsigned long detectTime[3];
+
+int state[3] = {0, 0, 0};   // 0-empty,1-white,2-green blink,3-full
+
+void setLED(int p, int r, int w, int g) {
+  digitalWrite(led[p][0], r);
+  digitalWrite(led[p][1], w);
+  digitalWrite(led[p][2], g);
+}
+
+void setup() {
+  lcd.init();
+  lcd.backlight();
+
+  for (int i = 0; i < 3; i++) {
+    pinMode(irPin[i], INPUT);
+    for (int j = 0; j < 3; j++) pinMode(led[i][j], OUTPUT);
+  }
+
+  lcd.print("3 Point System");
+  delay(2000);
+  lcd.clear();
+}
+
+void loop() {
+  for (int i = 0; i < 3; i++) {
+
+    int ir = digitalRead(irPin[i]);
+    unsigned long now = millis();
+
+    // -------- EMPTY --------
+    if (ir == HIGH) {
+      state[i] = 0;
+      setLED(i, HIGH, LOW, LOW);
+      lcd.setCursor(0, i);
+      lcd.print("Point ");
+      lcd.print(char('A' + i));
+      lcd.print(": EMPTY    ");
+      continue;
+    }
+
+    // -------- OBJECT DETECTED --------
+    if (state[i] == 0 && ir == LOW) {
+      state[i] = 1;
+      detectTime[i] = now;
+      startTime[i] = now;
+    }
+
+    // -------- WHITE (first 2 sec) --------
+    if (state[i] == 1) {
+      setLED(i, LOW, HIGH, LOW);
+      lcd.setCursor(0, i);
+      lcd.print("Point ");
+      lcd.print(char('A' + i));
+      lcd.print(": DETECT  ");
+
+      if (now - detectTime[i] >= 2000) {
+        state[i] = 2;
+      }
+    }
+
+    // -------- GREEN BLINK (processing) --------
+    else if (state[i] == 2) {
+      unsigned long elapsed = now - startTime[i];
+      int percent = (elapsed * 100) / totalTime[i];
+      if (percent >= 100) {
+        state[i] = 3;
+      }
+
+      setLED(i, LOW, LOW, (now % 500 < 250));
+      lcd.setCursor(0, i);
+      lcd.print("Point ");
+      lcd.print(char('A' + i));
+      lcd.print(": ");
+      lcd.print(percent);
+      lcd.print("%   ");
+    }
+
+    // -------- FULL --------
+    else if (state[i] == 3) {
+      setLED(i, LOW, LOW, HIGH);
+      lcd.setCursor(0, i);
+      lcd.print("Point ");
+      lcd.print(char('A' + i));
+      lcd.print(": 100% FULL");
+    }
+  }
+}
