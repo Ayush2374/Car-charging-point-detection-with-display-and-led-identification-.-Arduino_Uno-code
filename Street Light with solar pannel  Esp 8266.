@@ -1,0 +1,64 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+// LCD (I2C)
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// Pins
+#define SOLAR_PIN A0
+#define LIGHT_PIN D5
+
+// Threshold (adjust after testing)
+int lightThreshold = 300;
+
+void setup() {
+  pinMode(LIGHT_PIN, OUTPUT);
+  digitalWrite(LIGHT_PIN, LOW);
+
+  lcd.init();
+  lcd.backlight();
+
+  // Default project name
+  lcd.setCursor(0, 0);
+  lcd.print("RESTAURANT");
+  lcd.setCursor(0, 1);
+  lcd.print("PROJECT");
+  delay(2000);
+  lcd.clear();
+}
+
+void showChargingText() {
+  lcd.clear();
+  String msg = "SMART CAR CHARGING STATION";
+
+  lcd.setCursor(0, 0);
+  for (int i = 0; i < msg.length(); i++) {
+    lcd.print(msg[i]);
+    delay(150);
+    if (i == 15) {
+      lcd.setCursor(0, 1);
+    }
+  }
+}
+
+void loop() {
+  int solarValue = analogRead(SOLAR_PIN);
+
+  lcd.setCursor(0, 0);
+  lcd.print("RESTAURANT     ");
+
+  if (solarValue > lightThreshold) {
+    // DAY → Light OFF
+    digitalWrite(LIGHT_PIN, LOW);
+
+    lcd.setCursor(0, 1);
+    lcd.print("DAY : LIGHT OFF");
+  } 
+  else {
+    // NIGHT → Light ON
+    digitalWrite(LIGHT_PIN, HIGH);
+    showChargingText();
+  }
+
+  delay(1000);
+}
