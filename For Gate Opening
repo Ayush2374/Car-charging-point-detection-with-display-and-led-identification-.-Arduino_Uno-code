@@ -1,0 +1,92 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <Servo.h>
+
+// LCD
+LiquidCrystal_I2C lcd(0x27, 16, 4);
+
+// Servo
+Servo gateServo;
+
+// IR pins
+#define IR_ENTRY 2
+#define IR_EXIT  3
+
+// Servo pin
+#define SERVO_PIN 6
+
+// Counts
+int inCount = 0;
+int outCount = 0;
+
+// Servo movement
+int currentPos = 0;        // starting position
+int moveAngle = 85;        // move up by 85 degree
+
+void setup() {
+  pinMode(IR_ENTRY, INPUT);
+  pinMode(IR_EXIT, INPUT);
+
+  gateServo.attach(SERVO_PIN);
+  gateServo.write(currentPos);
+
+  lcd.init();
+  lcd.backlight();
+
+  // Project name
+  lcd.setCursor(0, 1);
+  lcd.print(" SMART CHARGING ");
+  lcd.setCursor(0, 2);
+  lcd.print("   STATION   ");
+  delay(3000);
+  lcd.clear();
+
+  lcd.setCursor(0, 0);
+  lcd.print("IN : 0");
+  lcd.setCursor(0, 1);
+  lcd.print("OUT: 0");
+  lcd.setCursor(0, 2);
+  lcd.print("NOW: 0");
+}
+
+// -------- SERVO ACTION --------
+void gateAction() {
+  int newPos = currentPos + moveAngle;
+  if (newPos > 180) newPos = 180;
+
+  gateServo.write(newPos);   // move up
+  delay(4000);               // stay 4 sec
+  gateServo.write(currentPos); // return back
+}
+
+void loop() {
+
+  // ENTRY
+  if (digitalRead(IR_ENTRY) == LOW) {
+    inCount++;
+    gateAction();
+
+    lcd.setCursor(5, 0);
+    lcd.print(inCount);
+
+    lcd.setCursor(5, 2);
+    lcd.print(inCount - outCount);
+
+    delay(1000); // debounce
+  }
+
+  // EXIT
+  if (digitalRead(IR_EXIT) == LOW) {
+    if (outCount < inCount) {
+      outCount++;
+      gateAction();
+
+      lcd.setCursor(5, 1);
+      lcd.print(outCount);
+
+      lcd.setCursor(5, 2);
+      lcd.print(inCount - outCount);
+    }
+    delay(1000); // debounce
+  }
+}
